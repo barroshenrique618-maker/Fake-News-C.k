@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Combatendo a Fake News</title>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;400;600;700;800&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #111520;
+    --card: #151a27;
+    --border: #1e2840;
+    --glow: #00aaff;
+    --glow2: #ff3b3b;
+    --glow3: #00ffaa;
+    --text: #dde4f0;
+    --muted: #5a6a88;
+    --accent: #00aaff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Crimson Pro', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 1rem 3rem;
+    overflow-x: hidden;
+  }
+
+  /* Grid overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,170,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,170,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient glow blobs */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+  }
+  .blob-1 { width: 500px; height: 500px; background: var(--glow);  top: -150px; left: -100px; }
+  .blob-2 { width: 400px; height: 400px; background: var(--glow2); bottom: 0; right: -100px; }
+  .blob-3 { width: 300px; height: 300px; background: var(--glow3); top: 50%; left: 50%; transform: translate(-50%,-50%); opacity: 0.07; }
+
+  /* Scan line animation */
+  @keyframes scan {
+    0%   { top: -2px; }
+    100% { top: 100%; }
+  }
+
+  .scanline {
+    position: fixed;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,170,255,0.18), transparent);
+    animation: scan 6s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    width: 100%;
+    max-width: 720px;
+    padding: 2.8rem 0 1.6rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .top-bar .status {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--glow3);
+  }
+
+  .dot-live {
+    width: 6px; height: 6px;
+    background: var(--glow3);
+    border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .masthead { text-align: center; position: relative; }
+
+  h1 {
+    font-family: 'Oxanium', sans-serif;
+    font-size: clamp(1.9rem, 6vw, 3.8rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--text);
+    position: relative;
+    display: inline-block;
+  }
+
+  h1 .red-word {
+    color: var(--glow2);
+    position: relative;
+  }
+
+  /* glitch effect on title */
+  h1 .red-word::before,
+  h1 .red-word::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0; top: 0;
+    color: var(--glow2);
+    opacity: 0.5;
+  }
+  h1 .red-word::before {
+    animation: glitch1 4s infinite;
+    clip-path: polygon(0 20%, 100% 20%, 100% 40%, 0 40%);
+    transform: translateX(-2px);
+    color: var(--glow);
+  }
+  h1 .red-word::after {
+    animation: glitch2 4s infinite;
+    clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%);
+    transform: translateX(2px);
+    color: var(--glow3);
+  }
+
+  @keyframes glitch1 {
+    0%,90%,100% { opacity: 0; transform: translateX(0); }
+    92% { opacity: 0.6; transform: translateX(-3px); }
+    94% { opacity: 0; }
+  }
+  @keyframes glitch2 {
+    0%,90%,100% { opacity: 0; transform: translateX(0); }
+    93% { opacity: 0.5; transform: translateX(3px); }
+    95% { opacity: 0; }
+  }
+
+  .corner-tl, .corner-tr, .corner-bl, .corner-br {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-color: var(--glow);
+    border-style: solid;
+  }
+  .corner-tl { top: -6px; left: -10px; border-width: 2px 0 0 2px; }
+  .corner-tr { top: -6px; right: -10px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: -6px; left: -10px; border-width: 0 0 2px 2px; }
+  .corner-br { bottom: -6px; right: -10px; border-width: 0 2px 2px 0; }
+
+  .tagline {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 0.8rem;
+  }
+
+  .header-line {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--glow), transparent);
+    margin-top: 1.4rem;
+    opacity: 0.4;
+  }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex;
+    gap: 1.2rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 1.2rem 0;
+    max-width: 720px;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
+  .stat-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 0.5rem 1rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    min-width: 100px;
+  }
+
+  .stat-item::before {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--glow);
+    opacity: 0.5;
+  }
+
+  .stat-val {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--glow);
+    display: block;
+  }
+
+  .stat-label {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 0.1rem;
+  }
+
+  /* TOPICS */
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    margin: 0 0 1.4rem;
+    max-width: 720px;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
+  .topic-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.4rem 0.9rem;
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .topic-pill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--glow);
+    opacity: 0;
+    transition: opacity 0.18s;
+  }
+
+  .topic-pill:hover {
+    border-color: var(--glow);
+    color: var(--glow);
+    box-shadow: 0 0 12px rgba(0,170,255,0.2), inset 0 0 12px rgba(0,170,255,0.05);
+  }
+
+  /* CHAT */
+  .chat-wrap {
+    width: 100%;
+    max-width: 720px;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .messages {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    min-height: 180px;
+  }
+
+  /* Welcome */
+  .welcome {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.8rem 2rem;
+    position: relative;
+    animation: fadeUp 0.5s ease both;
+    overflow: hidden;
+  }
+
+  .welcome::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--glow2), var(--glow), var(--glow3));
+  }
+
+  .welcome::after {
+    content: '// SISTEMA ATIVO';
+    position: absolute;
+    top: 0.5rem; right: 1rem;
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.12em;
+    color: var(--glow3);
+  }
+
+  .welcome p {
+    font-size: 1.05rem;
+    line-height: 1.85;
+    text-align: center;
+  }
+
+  .welcome strong { color: var(--glow); font-weight: 600; font-style: normal; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Messages */
+  .msg {
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+    animation: fadeUp 0.35s ease both;
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 36px; height: 36px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.9rem;
+    margin-top: 2px;
+    border: 1px solid var(--border);
+  }
+
+  .av-ai  {
+    background: linear-gradient(135deg, #0a1628, #0d2040);
+    border-color: var(--glow);
+    box-shadow: 0 0 10px rgba(0,170,255,0.2);
+    font-size: 1rem;
+  }
+  .av-usr {
+    background: var(--card);
+    color: var(--muted);
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.04em;
+  }
+
+  .bubble {
+    max-width: 87%;
+    padding: 1.1rem 1.3rem;
+    font-size: 1rem;
+    line-height: 1.85;
+    position: relative;
+  }
+
+  .msg.ai .bubble {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .msg.ai .bubble::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--glow), transparent);
+    opacity: 0.5;
+  }
+
+  .msg.user .bubble {
+    background: rgba(255,59,59,0.06);
+    border: 1px solid rgba(255,59,59,0.2);
+    color: #e0c0c0;
+    font-style: italic;
+  }
+
+  /* Response elements */
+  .bubble .main-title {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--glow);
+    display: block;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bubble h3 {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--glow2);
+    margin: 1rem 0 0.4rem;
+  }
+
+  .bubble h3.green { color: var(--glow3); }
+  .bubble h3.blue  { color: var(--glow); }
+
+  .bubble .strategy-block {
+    border-left: 2px solid var(--glow);
+    padding: 0.5rem 0.9rem;
+    margin: 0.4rem 0;
+    background: rgba(0,170,255,0.03);
+    font-size: 0.97rem;
+  }
+
+  .bubble .strategy-name {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--glow);
+    display: block;
+    margin-bottom: 0.2rem;
+  }
+
+  .bubble .alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0.3rem 0;
+    font-size: 0.96rem;
+  }
+
+  .bubble .alert-item::before {
+    content: '▶';
+    color: var(--glow2);
+    font-size: 0.6rem;
+    margin-top: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .bubble .exercise-block {
+    background: rgba(0,255,170,0.04);
+    border: 1px solid rgba(0,255,170,0.15);
+    padding: 0.7rem 0.9rem;
+    margin-top: 0.5rem;
+    font-size: 0.97rem;
+  }
+
+  .bubble .source-tag {
+    display: inline-block;
+    background: rgba(0,170,255,0.07);
+    border: 1px solid rgba(0,170,255,0.2);
+    color: var(--glow);
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+    padding: 0.18rem 0.55rem;
+    margin: 0.2rem 0.2rem 0 0;
+  }
+
+  .bubble .sources-area {
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .bubble .sources-label {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 0.4rem;
+  }
+
+  /* Loading */
+  .loading-dots { display: flex; gap: 5px; align-items: center; padding: 0.3rem 0; }
+  .loading-dots span {
+    width: 7px; height: 7px;
+    background: var(--glow);
+    border-radius: 50%;
+    animation: pulse 1s infinite ease-in-out;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.18s; background: var(--glow2); }
+  .loading-dots span:nth-child(3) { animation-delay: 0.36s; background: var(--glow3); }
+
+  @keyframes pulse {
+    0%,80%,100% { transform: scale(0.7); opacity: 0.4; }
+    40%          { transform: scale(1);   opacity: 1; }
+  }
+
+  /* INPUT */
+  .input-section { margin-top: 0.5rem; }
+
+  .input-box {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    background: var(--card);
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .input-box:focus-within {
+    border-color: var(--glow);
+    box-shadow: 0 0 16px rgba(0,170,255,0.12);
+  }
+
+  .input-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--glow), var(--glow3));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .input-box:focus-within::before { opacity: 0.6; }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Crimson Pro', serif;
+    font-size: 1rem;
+    line-height: 1.6;
+    resize: none;
+    min-height: 28px;
+    max-height: 100px;
+    padding: 0.75rem 1rem;
+  }
+
+  textarea::placeholder { color: var(--muted); font-style: italic; }
+
+  .send-btn {
+    background: linear-gradient(180deg, rgba(0,170,255,0.15), rgba(0,170,255,0.05));
+    border: none;
+    border-left: 1px solid var(--border);
+    width: 52px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 0.3rem;
+    color: var(--glow);
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    padding: 0.5rem 0;
+  }
+
+  .send-btn svg { transition: transform 0.2s; }
+  .send-btn:hover:not(:disabled) {
+    background: rgba(0,170,255,0.15);
+    color: #fff;
+  }
+  .send-btn:hover:not(:disabled) svg { transform: translateX(3px); }
+  .send-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  .hint {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 0.6rem;
+    text-align: center;
+  }
+
+  /* FOOTER */
+  footer {
+    margin-top: 2.5rem;
+    width: 100%;
+    max-width: 720px;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+    text-align: center;
+    font-family: 'Oxanium', sans-serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+<div class="scanline"></div>
+
+<header>
+  <div class="top-bar">
+    <span>Sistema de Verificação v2.0</span>
+    <div class="status"><div class="dot-live"></div><span>Online</span></div>
+    <span id="dateDisplay"></span>
+  </div>
+  <div class="masthead">
+    <div class="corner-tl"></div>
+    <div class="corner-tr"></div>
+    <div class="corner-bl"></div>
+    <div class="corner-br"></div>
+    <h1>Combatendo a <span class="red-word" data-text="Fake News">Fake News</span></h1>
+    <p class="tagline">Identifique · Verifique · Combata a desinformação</p>
+  </div>
+  <div class="header-line"></div>
+</header>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <span class="stat-val" id="qCount">0</span>
+    <span class="stat-label">Perguntas</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-val" style="color:var(--glow2)">⚠</span>
+    <span class="stat-label">Alertas Ativos</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-val" style="color:var(--glow3)">✓</span>
+    <span class="stat-label">Fact-Check</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-val" style="color:#e8b84b">24/7</span>
+    <span class="stat-label">Disponível</span>
+  </div>
+</div>
+
+<!-- TOPICS -->
+<div class="topics">
+  <button class="topic-pill" onclick="insertTopic('Como identificar uma fake news nas redes sociais?')">🔍 Identificar</button>
+  <button class="topic-pill" onclick="insertTopic('Como verificar se uma notícia é verdadeira antes de compartilhar?')">✅ Verificar</button>
+  <button class="topic-pill" onclick="insertTopic('Como fake news políticas se espalham e como combatê-las?')">🏛️ Política</button>
+  <button class="topic-pill" onclick="insertTopic('Como combater fake news sobre saúde e medicina?')">🏥 Saúde</button>
+  <button class="topic-pill" onclick="insertTopic('Quais são os sites confiáveis de fact-checking no Brasil?')">📰 Fact-Check</button>
+  <button class="topic-pill" onclick="insertTopic('Como explicar fake news para crianças e idosos?')">👨‍👩‍👧 Educação</button>
+  <button class="topic-pill" onclick="insertTopic('O que é deep fake e como identificar vídeos manipulados?')">🎥 Deep Fake</button>
+  <button class="topic-pill" onclick="insertTopic('Como fake news financeiras prejudicam as pessoas?')">💰 Finanças</button>
+</div>
+
+<!-- CHAT -->
+<div class="chat-wrap">
+  <div class="messages" id="messages">
+    <div class="welcome">
+      <p>
+        <strong>Sistema ativo.</strong> Escolha um tema acima ou escreva sua pergunta.<br>
+        Você receberá <strong>estratégias práticas</strong>, <strong>sinais de alerta</strong>
+        e <strong>fontes verificadas</strong> para combater a desinformação.
+      </p>
+    </div>
+  </div>
+
+  <div class="input-section">
+    <div class="input-box">
+      <textarea id="userInput"
+        placeholder="Escreva sua pergunta sobre fake news..."
+        rows="1"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+        <span>Send</span>
+      </button>
+    </div>
+    <p class="hint">Enter para enviar · Shift + Enter para nova linha</p>
+  </div>
+</div>
+
+<footer>
+  Combatendo a Fake News · Educação Midiática · Informação com Responsabilidade
+</footer>
+
+<script>
+document.getElementById('dateDisplay').textContent =
+  new Date().toLocaleDateString('pt-BR', {day:'2-digit', month:'short', year:'numeric'});
+
+let qCount = 0;
+let loading = false;
+
+const SYSTEM = `Você é um especialista em combate à desinformação e checagem de fatos no Brasil.
+
+Responda SEMPRE em português brasileiro. Seja DIRETO e OBJETIVO — respostas concisas e práticas.
+
+Use EXATAMENTE esta estrutura (sem desvios):
+
+TÍTULO: [máximo 6 palavras em maiúsculas]
+
+CONTEXTO: [1 frase explicando o problema]
+
+ESTRATÉGIA 1: [NOME]
+[2-3 linhas práticas e acionáveis]
+
+ESTRATÉGIA 2: [NOME]
+[2-3 linhas práticas e acionáveis]
+
+ESTRATÉGIA 3: [NOME]
+[2-3 linhas práticas e acionáveis]
+
+SINAIS DE ALERTA:
+- [sinal 1]
+- [sinal 2]
+- [sinal 3]
+
+EXERCÍCIO PRÁTICO:
+[1 ação concreta para fazer hoje]
+
+FONTES CONFIÁVEIS:
+- Agência Lupa — maior agência de fact-checking do Brasil
+- Aos Fatos — verificação de informações políticas e sociais
+- G1 Fato ou Fake — checagem da Globo
+- [1 fonte internacional relevante ao tema]
+
+Seja preciso. Nunca invente fontes. Respostas curtas e diretas.`;
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function insertTopic(text) {
+  const el = document.getElementById('userInput');
+  el.value = text;
+  autoResize(el);
+  el.focus();
+}
+
+function esc(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatResponse(raw) {
+  const lines = raw.split('\n');
+  let html = '';
+  let inSources = false;
+  let sourceTags = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+
+    if (line.startsWith('TÍTULO:')) {
+      html += `<span class="main-title">${esc(line.replace('TÍTULO:','').trim())}</span>`;
+      inSources = false;
+
+    } else if (line.startsWith('CONTEXTO:')) {
+      html += `<p style="color:var(--muted);font-style:italic;margin-bottom:.6rem">${esc(line.replace('CONTEXTO:','').trim())}</p>`;
+      inSources = false;
+
+    } else if (/^ESTRATÉGIA \d+:/i.test(line)) {
+      const name = line.replace(/^ESTRATÉGIA \d+:/i,'').trim();
+      const desc = lines[i+1] ? lines[i+1].trim() : '';
+      html += `<div class="strategy-block"><span class="strategy-name">${esc(name)}</span>${desc ? esc(desc) : ''}</div>`;
+      if (desc) i++;
+      inSources = false;
+
+    } else if (line.startsWith('SINAIS DE ALERTA')) {
+      html += `<h3>⚠ Sinais de Alerta</h3>`;
+      inSources = false;
+
+    } else if (line.startsWith('EXERCÍCIO PRÁTICO')) {
+      html += `<h3 class="green">✦ Exercício Prático</h3>`;
+      inSources = false;
+
+    } else if (line.startsWith('FONTES CONFIÁVEIS')) {
+      inSources = true;
+      sourceTags = '';
+
+    } else if (inSources) {
+      const clean = line.replace(/^[-•*]\s*/,'');
+      if (clean) sourceTags += `<span class="source-tag">${esc(clean)}</span>`;
+
+    } else if (line.startsWith('-') || line.startsWith('•')) {
+      html += `<div class="alert-item">${esc(line.replace(/^[-•]\s*/,''))}</div>`;
+
+    } else {
+      html += `<p style="margin:.25rem 0">${esc(line)}</p>`;
+    }
+  }
+
+  if (inSources && sourceTags) {
+    html += `<div class="sources-area"><span class="sources-label">📡 Fontes Verificadas</span>${sourceTags}</div>`;
+  }
+
+  return html;
+}
+
+function addMsg(role, content, isHtml = false) {
+  const msgs = document.getElementById('messages');
+  const welcome = msgs.querySelector('.welcome');
+  if (welcome) welcome.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  const avClass = role === 'ai' ? 'av-ai' : 'av-usr';
+  const avText  = role === 'ai' ? '🛡' : 'EU';
+
+  div.innerHTML = `
+    <div class="avatar ${avClass}">${avText}</div>
+    <div class="bubble">${isHtml ? content : esc(content)}</div>
+  `;
+
+  msgs.appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return div;
+}
+
+async function sendMessage() {
+  if (loading) return;
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  autoResize(input);
+  loading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addMsg('user', text);
+
+  const loadDiv = addMsg('ai', '', true);
+  loadDiv.querySelector('.bubble').innerHTML =
+    `<div class="loading-dots"><span></span><span></span><span></span></div>`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 700,
+        system: SYSTEM,
+        messages: [{ role: 'user', content: text }]
+      })
+    });
+
+    const data = await res.json();
+    const raw = data.content?.map(b => b.text || '').join('') ||
+      'Não foi possível obter resposta. Tente novamente.';
+
+    loadDiv.querySelector('.bubble').innerHTML = formatResponse(raw);
+
+    qCount++;
+    document.getElementById('qCount').textContent = qCount;
+
+  } catch (err) {
+    loadDiv.querySelector('.bubble').innerHTML =
+      '<p style="color:var(--glow2)">Erro de conexão. Verifique sua internet e tente novamente.</p>';
+  }
+
+  loading = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+</script>
+</body>
+</html>
